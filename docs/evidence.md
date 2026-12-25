@@ -17,5 +17,5 @@ Save screenshots or logs in `docs/evidence/` and link them in the last column. R
 | Dependency failure handling | 6 | `app/workorders/aws.py`, `fallback.py` | Response during `fm_outage.py on` | |
 | Architecture diagram | 3 | `docs/architecture.png` | Already included | |
 | Repository and instructions | 3 | `README.md` | Already included | |
-| Demonstration and evidence | 4 | `docs/demo_script.md` | Video link | |
+| Demonstration and evidence | 4 | Recorded video | Video link | |
 | Clean-up | - | `scripts/cleanup.py` | Output of `cleanup.py --yes` | |
