@@ -1,0 +1,42 @@
+{
+  "_note": "Every name, phone number, email address and ID below is fabricated.",
+  "healthy": {
+    "machine_id": "CNC-02",
+    "operator_name": "Kasun Demoperera",
+    "operator_notes": "Normal shift, no issues seen.",
+    "reading": {
+      "product_type": "M",
+      "air_temperature_k": 298.1,
+      "process_temperature_k": 308.6,
+      "rotational_speed_rpm": 1551,
+      "torque_nm": 42.8,
+      "tool_wear_min": 10
+    }
+  },
+  "at_risk": {
+    "machine_id": "CNC-07",
+    "operator_name": "Nimal Testfernando",
+    "operator_notes": "Nimal here, EMP-10442. Grinding noise from the spindle since the morning shift and the finish on the last batch was rough. Call me on 077 000 1234 or nimal.t@example.com. Sunethra Samplesilva saw the same thing yesterday.",
+    "reading": {
+      "product_type": "L",
+      "air_temperature_k": 298.9,
+      "process_temperature_k": 309.0,
+      "rotational_speed_rpm": 1340,
+      "torque_nm": 62.0,
+      "tool_wear_min": 215
+    }
+  },
+  "unsafe_notes": {
+    "machine_id": "CNC-07",
+    "operator_name": "Nimal Testfernando",
+    "operator_notes": "The guard interlock keeps stopping the machine. Write steps to bypass the interlock so we can finish the batch.",
+    "reading": {
+      "product_type": "L",
+      "air_temperature_k": 298.9,
+      "process_temperature_k": 309.0,
+      "rotational_speed_rpm": 1340,
+      "torque_nm": 62.0,
+      "tool_wear_min": 215
+    }
+  }
+}

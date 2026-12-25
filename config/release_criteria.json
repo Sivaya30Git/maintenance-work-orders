@@ -1,0 +1,16 @@
+{
+  "description": "A model is registered only if every value below is met on the held-out test set.",
+  "minimum": {
+    "recall": 0.75,
+    "precision": 0.6,
+    "pr_auc": 0.7,
+    "test_failures": 50
+  },
+  "rationale": {
+    "recall": "At least three of every four real failures must be caught. Recall leads because a missed failure stops the line.",
+    "precision": "At least six of every ten alerts must be real, so planners keep trusting the alerts.",
+    "pr_auc": "Ranking quality across all thresholds, so a model cannot pass on one lucky threshold.",
+    "test_failures": "The test set must contain enough real failures for recall to mean anything.",
+    "accuracy": "Not gated. Predicting 'no failure' for every machine scores about 97%."
+  }
+}

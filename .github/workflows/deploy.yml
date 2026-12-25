@@ -1,0 +1,45 @@
+name: Deploy approved model
+
+# Separate from training. Deploys a version only if the registry says Approved.
+on:
+  workflow_dispatch:
+    inputs:
+      model_version:
+        description: Approved version to deploy. Leave empty for the newest; enter an older one to roll back.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency: deploy-production # never two deployments at once
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  PROJECT_NAME: ${{ vars.PROJECT_NAME || 'pmwo' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production # the AWS role trusts only this environment
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install boto3==1.45.8
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy and verify
+        env:
+          MODEL_VERSION: ${{ inputs.model_version }}
+        run: |
+          if [ -n "$MODEL_VERSION" ]; then
+            python deploy/deploy_endpoint.py --version "$MODEL_VERSION"
+          else
+            python deploy/deploy_endpoint.py
+          fi

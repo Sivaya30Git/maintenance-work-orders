@@ -1,0 +1,4 @@
+templates:
+  - infra/*.yaml
+ignore_checks:
+  - W3002 # "Code: ../app" is resolved by "aws cloudformation package"

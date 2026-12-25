@@ -1,0 +1,13 @@
+# Technical Decision Note: AI-assisted maintenance work orders
+
+**Workflow.** A classifier scores the failure risk of a machine. Only when risk is high does a foundation model (FM) draft a work order from the operator's notes. A planner reviews every order; nothing is dispatched automatically.
+
+**Architecture.** AWS serverless services keep idle cost low: a SageMaker serverless endpoint, Lambda, an IAM-authorised HTTP API and Amazon Nova 2 Lite on Bedrock. Training and deployment are separate GitHub Actions workflows with separate short-lived AWS roles, and neither role can approve a model. Serverless cold starts are the main trade-off, handled with time limits.
+
+**Registration and release.** A model is registered only if, on 2,000 held-out rows, recall ≥ 0.75, precision ≥ 0.60, PR-AUC ≥ 0.70 and at least 50 real failures are present. Recall leads because a missed failure stops production; the precision floor keeps alerts credible. Accuracy is not gated: predicting "no failure" every time scores 96.6%. The current model reaches recall 0.82, precision 0.90 and PR-AUC 0.88. With only 68 test failures, recall is uncertain by roughly ±9 points, so the minimums are prototype values to agree with the business. A person then approves the version, and only approved versions can be deployed.
+
+**FM safety controls.** Personal data is masked twice: fixed rules in our code, then a Bedrock guardrail for names the rules cannot know. If the guardrail is unavailable, the notes are not sent to the FM. IAM blocks any FM call made without the guardrail. Replies must match a strict JSON schema, the given machine and priority, and contain no measurement absent from the input. Separate rules reject advice to defeat safety devices or work on moving machines, and require a lockout step. Pattern rules cannot catch every phrasing, which is why planner review stays mandatory.
+
+**Failure handling.** Calls have timeouts and one retry for temporary errors, and none starts without time to finish. If the FM fails, is blocked or gives a bad reply, the planner receives a fixed template flagged for manual review. If the classifier fails, the API returns 503 and the manual procedure; a risk score is never invented. Logs hold metadata only.
+
+**Rollback.** (1) Mark the faulty version Rejected in the registry so it cannot be redeployed. (2) Run the deploy workflow with the last good version number. Model and serving code are restored together because both are in the artifact. (3) Verify that the endpoint's model points to that registry version, the smoke tests pass, and live predictions report its variant name, for example `model-v1`. A deployment that fails these checks restores the previous configuration by itself.

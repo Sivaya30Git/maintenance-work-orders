@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: cfn-lint
+      - run: pytest
+      - name: Good model passes the gate
+        run: python scripts/run_local_pipeline.py
+      - name: Weak model is rejected by the gate
+        run: |
+          if python scripts/run_local_pipeline.py --algorithm dummy; then
+            echo "::error::the gate accepted a model that finds no failures"
+            exit 1
+          fi

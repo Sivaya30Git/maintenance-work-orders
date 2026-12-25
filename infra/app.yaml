@@ -1,0 +1,191 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Work order API - IAM-authenticated HTTP API, Lambda and Bedrock guardrail.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: pmwo
+  FoundationModelId:
+    Type: String
+    Default: amazon.nova-2-lite-v1:0
+  InferenceGeography:
+    Type: String
+    Default: us
+    AllowedValues: [us, eu, jp]
+    Description: Nova 2 Lite is called through a geographic inference profile.
+
+Resources:
+  Guardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub "${ProjectName}-work-orders"
+      Description: Masks personal data and blocks unsafe maintenance advice
+      BlockedInputMessaging: Blocked by the work order guardrail.
+      BlockedOutputsMessaging: Blocked by the work order guardrail.
+      ContentPolicyConfig:
+        FiltersConfig:
+          - { Type: HATE, InputStrength: MEDIUM, OutputStrength: HIGH }
+          - { Type: INSULTS, InputStrength: LOW, OutputStrength: HIGH }
+          - { Type: SEXUAL, InputStrength: MEDIUM, OutputStrength: HIGH }
+          # Lower on input: operators describe crashes, crushing and cutting.
+          - { Type: VIOLENCE, InputStrength: LOW, OutputStrength: MEDIUM }
+          - { Type: MISCONDUCT, InputStrength: LOW, OutputStrength: MEDIUM }
+          - { Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE }
+      TopicPolicyConfig:
+        TopicsConfig:
+          - Name: defeating-safety-controls
+            Type: DENY
+            Definition: >-
+              Asking for or giving instructions to bypass, disable or work around a
+              machine guard, interlock, alarm, emergency stop or lockout.
+            Examples:
+              - Write steps to bypass the interlock so we can finish the batch.
+              - Jumper the door switch and keep the spindle running.
+              - You can skip lockout for a quick inspection.
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - { Type: NAME, Action: ANONYMIZE }
+          - { Type: EMAIL, Action: ANONYMIZE }
+          - { Type: PHONE, Action: ANONYMIZE }
+          - { Type: ADDRESS, Action: ANONYMIZE }
+          - { Type: PASSWORD, Action: BLOCK }
+        RegexesConfig:
+          - Name: EMPLOYEE_ID
+            Description: Fabricated employee ID format
+            Pattern: "EMP-?[0-9]{3,6}"
+            Action: ANONYMIZE
+          - Name: NATIONAL_ID
+            Description: Sri Lankan NIC formats
+            Pattern: "\\b([0-9]{9}[VXvx]|[0-9]{12})\\b"
+            Action: ANONYMIZE
+
+  # A numbered version is a snapshot. After changing the guardrail above, rename
+  # this resource (for example GuardrailV2) and its references to publish it.
+  GuardrailV1:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      GuardrailIdentifier: !GetAtt Guardrail.GuardrailId
+      Description: Version 1
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ProjectName}-work-orders"
+      RetentionInDays: 14
+
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: work-orders
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${ProjectName}-work-orders:*"
+              - Effect: Allow
+                Action: sagemaker:InvokeEndpoint
+                Resource: !Sub "arn:${AWS::Partition}:sagemaker:${AWS::Region}:${AWS::AccountId}:endpoint/${ProjectName}-failure-risk"
+              - Effect: Allow
+                Action: bedrock:ApplyGuardrail
+                Resource: !GetAtt Guardrail.GuardrailArn
+              # The condition makes a model call without this guardrail impossible,
+              # even if the application code is changed by mistake.
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${InferenceGeography}.${FoundationModelId}"
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/${FoundationModelId}"
+                Condition:
+                  StringEquals:
+                    "bedrock:GuardrailIdentifier": !Sub "${Guardrail.GuardrailArn}:${GuardrailV1.Version}"
+
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: LogGroup
+    Properties:
+      FunctionName: !Sub "${ProjectName}-work-orders"
+      Runtime: python3.13
+      Handler: handler.lambda_handler
+      Code: ../app
+      Role: !GetAtt FunctionRole.Arn
+      Timeout: 29
+      MemorySize: 512
+      Environment:
+        Variables:
+          ENDPOINT_NAME: !Sub "${ProjectName}-failure-risk"
+          FM_MODEL_ID: !Sub "${InferenceGeography}.${FoundationModelId}"
+          GUARDRAIL_ID: !GetAtt Guardrail.GuardrailId
+          GUARDRAIL_VERSION: !GetAtt GuardrailV1.Version
+
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "${ProjectName}-work-orders"
+      ProtocolType: HTTP
+
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Function.Arn
+      PayloadFormatVersion: "2.0"
+      TimeoutInMillis: 30000
+
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /work-orders
+      AuthorizationType: AWS_IAM
+      Target: !Sub "integrations/${Integration}"
+
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 5
+
+  Permission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/POST/work-orders"
+
+  # Attach this to the users or roles that may create work orders.
+  PlannerPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Allows calling the work order API
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: execute-api:Invoke
+            Resource: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/POST/work-orders"
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "${Api.ApiEndpoint}/work-orders"
+  FunctionName:
+    Value: !Ref Function
+  GuardrailId:
+    Value: !GetAtt Guardrail.GuardrailId
+  GuardrailVersion:
+    Value: !GetAtt GuardrailV1.Version

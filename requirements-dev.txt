@@ -1,0 +1,9 @@
+# scikit-learn matches the SageMaker scikit-learn 1.2-1 container. Use Python 3.11.
+scikit-learn==1.2.1
+numpy==1.26.4
+pandas==2.3.3
+sagemaker==2.257.10
+boto3==1.45.8
+pytest==9.2.0
+ruff==0.17.8
+cfn-lint==1.64.0

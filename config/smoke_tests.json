@@ -1,0 +1,26 @@
+[
+  {
+    "name": "healthy machine",
+    "reading": {
+      "product_type": "M",
+      "air_temperature_k": 298.1,
+      "process_temperature_k": 308.6,
+      "rotational_speed_rpm": 1551,
+      "torque_nm": 42.8,
+      "tool_wear_min": 10
+    },
+    "expected_will_fail": false
+  },
+  {
+    "name": "overstrained worn tool",
+    "reading": {
+      "product_type": "L",
+      "air_temperature_k": 298.9,
+      "process_temperature_k": 309.0,
+      "rotational_speed_rpm": 1340,
+      "torque_nm": 62.0,
+      "tool_wear_min": 215
+    },
+    "expected_will_fail": true
+  }
+]

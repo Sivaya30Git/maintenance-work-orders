@@ -1,0 +1,45 @@
+// Render with: dot -Tpng -Gdpi=170 docs/architecture.dot -o docs/architecture.png
+digraph architecture {
+  rankdir=TB; nodesep=0.45; ranksep=0.42; fontname="Inter"; compound=true; bgcolor=white;
+  node [shape=box, style="rounded,filled", fillcolor=white, color="#64748B", fontname="Inter", fontsize=12, margin="0.14,0.09"];
+  edge [color="#475569", fontname="Inter", fontsize=10.5, fontcolor="#334155", arrowsize=0.7];
+
+  subgraph cluster_release {
+    label="1. Model release"; labeljust=l; fontsize=15; style="rounded,filled"; color="#CBD5E1"; fillcolor="#F1F5F9";
+    train_wf [label="GitHub Actions\ntrain.yml"];
+    pipe [label="SageMaker Pipeline\npreprocess, train, evaluate"];
+    gate [label="Quality gate\nrecall, precision, PR-AUC", fillcolor="#FEF3C7", color="#B45309"];
+    fail [label="Rejected\nnot registered", fillcolor="#FEE2E2", color="#B91C1C"];
+    registry [label="Model registry\nPendingManualApproval"];
+    approver [label="Person approves", fillcolor="#FEF3C7", color="#B45309"];
+    deploy_wf [label="GitHub Actions\ndeploy.yml\nverify, or restore previous"];
+    train_wf -> pipe -> gate;
+    gate -> registry [label="pass"];
+    gate -> fail [label="fail"];
+    registry -> approver -> deploy_wf;
+  }
+
+  subgraph cluster_app {
+    label="2. Work order request"; labeljust=l; fontsize=15; style="rounded,filled"; color="#CBD5E1"; fillcolor="#F1F5F9";
+    user [label="Technician's app\nSigV4 signed"];
+    api [label="API Gateway\nIAM authorisation"];
+    lambda [label="Lambda\nvalidate request"];
+    mask [label="Mask PII\nown rules, then guardrail", fillcolor="#FEF3C7", color="#B45309"];
+    fm [label="Bedrock\nNova 2 Lite + guardrail"];
+    check [label="Check output\nschema, facts, safety, PII", fillcolor="#FEF3C7", color="#B45309"];
+    planner [label="Planner reviews\nwork order", fillcolor="#DCFCE7", color="#15803D"];
+    template [label="Standard template\nmanual review flag", fillcolor="#FEE2E2", color="#B91C1C"];
+    user -> api -> lambda;
+    lambda -> mask [label="high risk"];
+    mask -> fm -> check;
+    check -> planner [label="valid"];
+    mask -> template [label="blocked or down"];
+    fm -> template [label="blocked or down"];
+    check -> template [label="rejected"];
+    template -> planner;
+  }
+
+  endpoint [label="SageMaker serverless endpoint\nvariant = model version", fillcolor="#DBEAFE", color="#1D4ED8"];
+  deploy_wf -> endpoint;
+  lambda -> endpoint [label="risk score", dir=both];
+}
