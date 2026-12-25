@@ -63,7 +63,8 @@ def build_pipeline(session, role, bucket, project):
     preprocess = ProcessingStep(
         name="Preprocess",
         step_args=processor("preprocess").run(
-            code=str(ROOT / "ml" / "preprocess.py"),
+            # A file:// URI, because the SDK parses "C:\..." on Windows as URL scheme "c".
+            code=(ROOT / "ml" / "preprocess.py").as_uri(),
             inputs=[ProcessingInput(source=input_data, destination="/opt/ml/processing/raw")],
             outputs=[
                 ProcessingOutput(output_name=n, source=f"/opt/ml/processing/output/{n}")
@@ -105,7 +106,7 @@ def build_pipeline(session, role, bucket, project):
     evaluate = ProcessingStep(
         name="Evaluate",
         step_args=processor("evaluate").run(
-            code=str(ROOT / "ml" / "evaluate.py"),
+            code=(ROOT / "ml" / "evaluate.py").as_uri(),
             inputs=[
                 ProcessingInput(source=artifact, destination="/opt/ml/processing/model"),
                 ProcessingInput(
