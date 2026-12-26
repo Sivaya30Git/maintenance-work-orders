@@ -1,4 +1,4 @@
-"""Training entry point. Runs in a SageMaker training job and locally.
+"""Training entry point. Runs in a SageMaker processing job and locally.
 
 --algorithm dummy trains a model that always predicts "no failure". It scores
 about 97% accuracy but finds no failures, and exists to prove that the
@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import shutil
+import tarfile
 from pathlib import Path
 
 import joblib
@@ -55,6 +56,9 @@ def main():
     parser.add_argument("--train", default=os.environ.get("SM_CHANNEL_TRAIN"))
     parser.add_argument("--validation", default=os.environ.get("SM_CHANNEL_VALIDATION"))
     parser.add_argument("--model-dir", default=os.environ.get("SM_MODEL_DIR"))
+    # Set when training runs as a processing job: writes model.tar.gz here,
+    # the format the Model Registry and evaluate.py expect.
+    parser.add_argument("--archive-dir")
     args, _ = parser.parse_known_args()
 
     train = pd.read_csv(Path(args.train) / "train.csv")
@@ -86,6 +90,12 @@ def main():
     here = Path(__file__).resolve().parent
     for name in ("inference.py", "features.py"):
         shutil.copy(str(here / name), str(code_dir / name))
+    if args.archive_dir:
+        archive_dir = Path(args.archive_dir)
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(str(archive_dir / "model.tar.gz"), "w:gz") as tar:
+            for item in model_dir.iterdir():
+                tar.add(str(item), arcname=item.name)
     print("trained {} with threshold {:.4f}".format(args.algorithm, threshold))
 
 

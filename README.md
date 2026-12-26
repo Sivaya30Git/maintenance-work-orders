@@ -129,12 +129,12 @@ python scripts/cleanup.py          # shows what would be deleted
 python scripts/cleanup.py --yes    # deletes it
 ```
 
-The costs are small: short `ml.m5.large` jobs, endpoint and API calls, Bedrock tokens, guardrail checks and a bit of storage. Nothing keeps running in the background, but it is still a good idea to set an AWS budget alert.
+The costs are small: short `ml.t3.medium` jobs, an `ml.m5.large` endpoint while it runs, API calls, Bedrock tokens, guardrail checks and a bit of storage. Nothing keeps running in the background, but it is still a good idea to set an AWS budget alert.
 
 ## When something goes wrong
 
 - **`Not authorized to perform sts:AssumeRoleWithWebIdentity`**: the `GitHubSubjectPrefix` is wrong, the run is not on `main`, or the `production` environment does not exist.
-- **`ResourceLimitExceeded`**: new AWS accounts sometimes have a quota of zero for `ml.m5.large` processing or training jobs. Ask for an increase in Service Quotas.
+- **`ResourceLimitExceeded`**: new AWS accounts often have a quota of zero for every SageMaker training job instance and for `ml.m5.large` processing jobs, and AWS may refuse an increase until the account has billing history. That is why every pipeline step, training included, runs as a processing job on `ml.t3.medium`, which new accounts can use straight away. Check `ml.t3.medium for processing job usage` in Service Quotas if it still fails.
 - **The first API call returns 503**: the serverless endpoint is starting up (cold start). Just try again.
 - **`fallback_reason: foundation_model_unavailable`**: check that your account can use Nova 2 Lite in the Bedrock playground, and that `fm_outage.py` is turned off.
 

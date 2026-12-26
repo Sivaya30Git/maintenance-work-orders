@@ -29,10 +29,11 @@ def run_pipeline(algorithm, work):
         *("--train", work / "data" / "train"),
         *("--validation", work / "data" / "validation"),
         *("--model-dir", work / "model"),
+        *("--archive-dir", work / "archive"),
     )
     run(
         "ml/evaluate.py",
-        *("--model", work / "model"),
+        *("--model", work / "archive"),  # the model.tar.gz, as in the cloud
         *("--test", work / "data" / "test"),
         *("--output", work / "evaluation"),
     )

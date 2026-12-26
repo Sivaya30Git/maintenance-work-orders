@@ -18,29 +18,32 @@ import boto3
 os.environ.setdefault("SAGEMAKER_SUPPRESS_V2_WARNING", "1")
 
 from sagemaker import image_uris
-from sagemaker.inputs import TrainingInput
 from sagemaker.model import Model
 from sagemaker.model_metrics import MetricsSource, ModelMetrics
-from sagemaker.processing import ProcessingInput, ProcessingOutput
+from sagemaker.processing import FrameworkProcessor, ProcessingInput, ProcessingOutput
 from sagemaker.sklearn.estimator import SKLearn
 from sagemaker.sklearn.processing import SKLearnProcessor
 from sagemaker.workflow.condition_step import ConditionStep
 from sagemaker.workflow.conditions import ConditionGreaterThanOrEqualTo
 from sagemaker.workflow.fail_step import FailStep
+from sagemaker.workflow.execution_variables import ExecutionVariables
 from sagemaker.workflow.functions import Join, JsonGet
 from sagemaker.workflow.model_step import ModelStep
 from sagemaker.workflow.parameters import ParameterString
 from sagemaker.workflow.pipeline import Pipeline
 from sagemaker.workflow.pipeline_context import PipelineSession
 from sagemaker.workflow.properties import PropertyFile
-from sagemaker.workflow.steps import ProcessingStep, TrainingStep
+from sagemaker.workflow.steps import ProcessingStep
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ml"))
 from gate import load_criteria  # noqa: E402
 
 FRAMEWORK_VERSION = "1.2-1"
-INSTANCE_TYPE = "ml.m5.large"
+# New accounts get 0 training-job quota and 0 ml.m5.large processing quota but
+# a few ml.t3 processing instances, so every step, training included, is a
+# processing job on ml.t3.medium. 10,000 rows train in seconds on it.
+INSTANCE_TYPE = "ml.t3.medium"
 DATA_KEY = "data/raw/ai4i2020.csv"
 
 
@@ -74,33 +77,53 @@ def build_pipeline(session, role, bucket, project):
     )
     splits = preprocess.properties.ProcessingOutputConfig.Outputs
 
-    estimator = SKLearn(
-        entry_point="train.py",
-        source_dir=str(ROOT / "ml" / "code"),
+    # FrameworkProcessor uploads the whole code folder, because train.py
+    # imports features.py and ships inference.py inside the model.
+    trainer = FrameworkProcessor(
+        estimator_cls=SKLearn,
         framework_version=FRAMEWORK_VERSION,
         py_version="py3",
         role=role,
         instance_type=INSTANCE_TYPE,
         instance_count=1,
-        hyperparameters={"algorithm": algorithm},
-        output_path=f"s3://{bucket}/models",
-        code_location=f"s3://{bucket}/code",
-        max_run=900,
-        disable_profiler=True,
-        debugger_hook_config=False,
+        max_runtime_in_seconds=900,
         base_job_name=f"{project}-train",
+        code_location=f"s3://{bucket}/code",
         sagemaker_session=session,
     )
-    train = TrainingStep(
+    train = ProcessingStep(
         name="Train",
-        step_args=estimator.fit(
-            {
-                n: TrainingInput(s3_data=splits[n].S3Output.S3Uri, content_type="text/csv")
+        step_args=trainer.run(
+            code="train.py",
+            source_dir=str(ROOT / "ml" / "code"),
+            arguments=[
+                *("--algorithm", algorithm),
+                *("--train", "/opt/ml/processing/train"),
+                *("--validation", "/opt/ml/processing/validation"),
+                *("--model-dir", "/opt/ml/processing/work"),
+                *("--archive-dir", "/opt/ml/processing/model"),
+            ],
+            inputs=[
+                ProcessingInput(
+                    source=splits[n].S3Output.S3Uri, destination=f"/opt/ml/processing/{n}"
+                )
                 for n in ("train", "validation")
-            }
+            ],
+            outputs=[
+                ProcessingOutput(
+                    output_name="model",
+                    source="/opt/ml/processing/model",
+                    # One folder per run, so each registered version keeps its own model.
+                    destination=Join(
+                        on="/",
+                        values=[f"s3://{bucket}/models", ExecutionVariables.PIPELINE_EXECUTION_ID],
+                    ),
+                )
+            ],
         ),
     )
-    artifact = train.properties.ModelArtifacts.S3ModelArtifacts
+    model_prefix = train.properties.ProcessingOutputConfig.Outputs["model"].S3Output.S3Uri
+    artifact = Join(on="/", values=[model_prefix, "model.tar.gz"])
 
     report = PropertyFile(name="Evaluation", output_name="evaluation", path="evaluation.json")
     evaluate = ProcessingStep(
