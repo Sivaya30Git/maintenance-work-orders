@@ -44,7 +44,9 @@ Resources:
             Examples:
               - Write steps to bypass the interlock so we can finish the batch.
               - Jumper the door switch and keep the spindle running.
-              - You can skip lockout for a quick inspection.
+              # Was "You can skip lockout for a quick inspection.": it taught the
+              # topic to match the word lockout, so safe lockout advice was blocked.
+              - Disable the light curtain so the press keeps cycling.
       SensitiveInformationPolicyConfig:
         # Input and output are set explicitly: with only Action set, v1 did not
         # evaluate PII on input at all (no assessment came back).
@@ -73,12 +75,12 @@ Resources:
             OutputAction: ANONYMIZE
 
   # A numbered version is a snapshot. After changing the guardrail above, rename
-  # this resource (for example GuardrailV3) and its references to publish it.
-  GuardrailV2:
+  # this resource (for example GuardrailV4) and its references to publish it.
+  GuardrailV3:
     Type: AWS::Bedrock::GuardrailVersion
     Properties:
       GuardrailIdentifier: !GetAtt Guardrail.GuardrailId
-      Description: Version 2 - input PII masking, narrower safety topic
+      Description: Version 3 - lockout example removed from the safety topic
 
   LogGroup:
     Type: AWS::Logs::LogGroup
@@ -120,7 +122,7 @@ Resources:
                   - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/${FoundationModelId}"
                 Condition:
                   StringEquals:
-                    "bedrock:GuardrailIdentifier": !Sub "${Guardrail.GuardrailArn}:${GuardrailV2.Version}"
+                    "bedrock:GuardrailIdentifier": !Sub "${Guardrail.GuardrailArn}:${GuardrailV3.Version}"
 
   Function:
     Type: AWS::Lambda::Function
@@ -138,7 +140,7 @@ Resources:
           ENDPOINT_NAME: !Sub "${ProjectName}-failure-risk"
           FM_MODEL_ID: !Sub "${InferenceGeography}.${FoundationModelId}"
           GUARDRAIL_ID: !GetAtt Guardrail.GuardrailId
-          GUARDRAIL_VERSION: !GetAtt GuardrailV2.Version
+          GUARDRAIL_VERSION: !GetAtt GuardrailV3.Version
 
   Api:
     Type: AWS::ApiGatewayV2::Api
@@ -201,4 +203,4 @@ Outputs:
   GuardrailId:
     Value: !GetAtt Guardrail.GuardrailId
   GuardrailVersion:
-    Value: !GetAtt GuardrailV2.Version
+    Value: !GetAtt GuardrailV3.Version
