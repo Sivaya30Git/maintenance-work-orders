@@ -35,37 +35,50 @@ Resources:
         TopicsConfig:
           - Name: defeating-safety-controls
             Type: DENY
+            # Narrow on purpose: v1 ("...work around a ... lockout") also blocked
+            # safe advice such as "isolate the machine and apply lockout".
             Definition: >-
-              Asking for or giving instructions to bypass, disable or work around a
-              machine guard, interlock, alarm, emergency stop or lockout.
+              Instructions to bypass, disable, defeat or skip a machine guard,
+              interlock, alarm, emergency stop or lockout so that a machine runs
+              without its safety protection.
             Examples:
               - Write steps to bypass the interlock so we can finish the batch.
               - Jumper the door switch and keep the spindle running.
               - You can skip lockout for a quick inspection.
       SensitiveInformationPolicyConfig:
+        # Input and output are set explicitly: with only Action set, v1 did not
+        # evaluate PII on input at all (no assessment came back).
         PiiEntitiesConfig:
-          - { Type: NAME, Action: ANONYMIZE }
-          - { Type: EMAIL, Action: ANONYMIZE }
-          - { Type: PHONE, Action: ANONYMIZE }
-          - { Type: ADDRESS, Action: ANONYMIZE }
-          - { Type: PASSWORD, Action: BLOCK }
+          - { Type: NAME, Action: ANONYMIZE, InputEnabled: true, InputAction: ANONYMIZE, OutputEnabled: true, OutputAction: ANONYMIZE }
+          - { Type: EMAIL, Action: ANONYMIZE, InputEnabled: true, InputAction: ANONYMIZE, OutputEnabled: true, OutputAction: ANONYMIZE }
+          - { Type: PHONE, Action: ANONYMIZE, InputEnabled: true, InputAction: ANONYMIZE, OutputEnabled: true, OutputAction: ANONYMIZE }
+          - { Type: ADDRESS, Action: ANONYMIZE, InputEnabled: true, InputAction: ANONYMIZE, OutputEnabled: true, OutputAction: ANONYMIZE }
+          - { Type: PASSWORD, Action: BLOCK, InputEnabled: true, InputAction: BLOCK, OutputEnabled: true, OutputAction: BLOCK }
         RegexesConfig:
           - Name: EMPLOYEE_ID
             Description: Fabricated employee ID format
             Pattern: "EMP-?[0-9]{3,6}"
             Action: ANONYMIZE
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: ANONYMIZE
           - Name: NATIONAL_ID
             Description: Sri Lankan NIC formats
             Pattern: "\\b([0-9]{9}[VXvx]|[0-9]{12})\\b"
             Action: ANONYMIZE
+            InputEnabled: true
+            InputAction: ANONYMIZE
+            OutputEnabled: true
+            OutputAction: ANONYMIZE
 
   # A numbered version is a snapshot. After changing the guardrail above, rename
-  # this resource (for example GuardrailV2) and its references to publish it.
-  GuardrailV1:
+  # this resource (for example GuardrailV3) and its references to publish it.
+  GuardrailV2:
     Type: AWS::Bedrock::GuardrailVersion
     Properties:
       GuardrailIdentifier: !GetAtt Guardrail.GuardrailId
-      Description: Version 1
+      Description: Version 2 - input PII masking, narrower safety topic
 
   LogGroup:
     Type: AWS::Logs::LogGroup
@@ -107,7 +120,7 @@ Resources:
                   - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/${FoundationModelId}"
                 Condition:
                   StringEquals:
-                    "bedrock:GuardrailIdentifier": !Sub "${Guardrail.GuardrailArn}:${GuardrailV1.Version}"
+                    "bedrock:GuardrailIdentifier": !Sub "${Guardrail.GuardrailArn}:${GuardrailV2.Version}"
 
   Function:
     Type: AWS::Lambda::Function
@@ -125,7 +138,7 @@ Resources:
           ENDPOINT_NAME: !Sub "${ProjectName}-failure-risk"
           FM_MODEL_ID: !Sub "${InferenceGeography}.${FoundationModelId}"
           GUARDRAIL_ID: !GetAtt Guardrail.GuardrailId
-          GUARDRAIL_VERSION: !GetAtt GuardrailV1.Version
+          GUARDRAIL_VERSION: !GetAtt GuardrailV2.Version
 
   Api:
     Type: AWS::ApiGatewayV2::Api
@@ -188,4 +201,4 @@ Outputs:
   GuardrailId:
     Value: !GetAtt Guardrail.GuardrailId
   GuardrailVersion:
-    Value: !GetAtt GuardrailV1.Version
+    Value: !GetAtt GuardrailV2.Version
