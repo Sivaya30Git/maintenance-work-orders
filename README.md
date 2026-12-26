@@ -145,7 +145,20 @@ The costs are small: short `ml.m5.large` jobs, endpoint and API calls, Bedrock t
 - The SageMaker Python SDK is pinned to v2, which is being phased out. Moving to v3 will need changes, because the pipeline API is different.
 - The personal data (PII) checks only cover the formats listed in `app/workorders/pii.py`. Formats from other countries need new rules.
 
-## Credits
+## Credits and contributions
 
 - **Dataset:** AI4I 2020, by S. Matzka (see `data/SOURCE.md`).
 - **Libraries and services:** listed in `requirements-dev.txt` and in the architecture diagram.
+- **Workshop:** the release process (SageMaker Pipeline → evaluation gate → Model Registry
+  approval → separate GitHub Actions deployment) follows the
+  [SageMaker AI Signal → Insight → Action workshop](https://github.com/rav94/sagemaker-ai-signal-to-action-workshop).
+  [No code was copied directly]
+- **AI assistance:** I used Claude (Anthropic) to help write the code and documents.
+- **My own work:**
+  - chose the use case (maintenance work orders) and the dataset
+  - set the release criteria and decided why recall leads (see the decision note)
+  - [deployed the stacks to my own AWS account and set up GitHub roles and the production environment]
+  - [ran the training and deploy workflows, approved the model, and captured the evidence]
+  - [tested the guardrail, PII masking and the outage fallback]
+  - [fixed the bugs and correct my mistakes]
+  - recorded the demo video
