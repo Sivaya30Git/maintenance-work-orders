@@ -143,6 +143,7 @@ The costs are small: short `ml.t3.medium` jobs, an `ml.m5.large` endpoint while 
 - The dataset is synthetic. Good results here do not prove the model works on real machines.
 - The guardrail and the foundation model don't always give the same answer. Now and then a good draft may get replaced by the template.
 - The SageMaker Python SDK is pinned to v2, which is being phased out. Moving to v3 will need changes, because the pipeline API is different.
+- The guardrail's "defeating-safety-controls" topic blocks any text that mentions lockout, including safe advice such as "apply lockout". Rewording the topic and its examples (guardrail versions 2 and 3) did not change this, and weakening it further could let real bypass requests through. It fails safe: a blocked draft is replaced by the template, which still tells the planner to apply lockout/tagout. `scripts/check_guardrail.py` records this as a known false positive.
 - The personal data (PII) checks only cover the formats listed in `app/workorders/pii.py`. Formats from other countries need new rules.
 
 ## Credits and contributions
