@@ -40,9 +40,8 @@ sys.path.insert(0, str(ROOT / "ml"))
 from gate import load_criteria  # noqa: E402
 
 FRAMEWORK_VERSION = "1.2-1"
-# New accounts get 0 training-job quota and 0 ml.m5.large processing quota but
-# a few ml.t3 processing instances, so every step, training included, is a
-# processing job on ml.t3.medium. 10,000 rows train in seconds on it.
+# Every step, training included, is a processing job on ml.t3.medium: it needs
+# no training-job or ml.m5.large quota, and 10,000 rows train in seconds on it.
 INSTANCE_TYPE = "ml.t3.medium"
 DATA_KEY = "data/raw/ai4i2020.csv"
 

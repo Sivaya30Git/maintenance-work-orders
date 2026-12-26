@@ -67,7 +67,7 @@ def test_cloud_pipeline_uses_the_same_criteria_and_manual_approval():
         for s in json.loads(build_pipeline(session, role, "b", "pmwo").definition())["Steps"]
     }
     assert list(steps) == ["Preprocess", "Train", "Evaluate", "CheckQuality"]
-    # New accounts have no training-job quota; training runs as a processing job.
+    # Training runs as a processing job (no training-job quota is needed).
     assert steps["Train"]["Type"] == "Processing"
     check = steps["CheckQuality"]["Arguments"]
     cloud = {

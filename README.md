@@ -134,7 +134,7 @@ The costs are small: short `ml.t3.medium` jobs, an `ml.m5.large` endpoint while 
 ## When something goes wrong
 
 - **`Not authorized to perform sts:AssumeRoleWithWebIdentity`**: the `GitHubSubjectPrefix` is wrong, the run is not on `main`, or the `production` environment does not exist.
-- **`ResourceLimitExceeded`**: new AWS accounts often have a quota of zero for every SageMaker training job instance and for `ml.m5.large` processing jobs, and AWS may refuse an increase until the account has billing history. That is why every pipeline step, training included, runs as a processing job on `ml.t3.medium`, which new accounts can use straight away. Check `ml.t3.medium for processing job usage` in Service Quotas if it still fails.
+- **`ResourceLimitExceeded`**: some AWS accounts have a quota of zero for every SageMaker training job instance and for `ml.m5.large` processing jobs. That is why every pipeline step, training included, runs as a processing job on `ml.t3.medium`, which has a small quota by default. Check `ml.t3.medium for processing job usage` in Service Quotas if it still fails.
 - **The first API call returns 503**: the serverless endpoint is starting up (cold start). Just try again.
 - **`fallback_reason: foundation_model_unavailable`**: check that your account can use Nova 2 Lite in the Bedrock playground, and that `fm_outage.py` is turned off.
 
