@@ -1,6 +1,6 @@
 """Define, create and start the SageMaker pipeline.
 
-    python ml/pipeline.py --upsert --start --wait
+    python ml/pipeline.py --upsert --start --wait --algorithm random forest   # must pass the gate
     python ml/pipeline.py --upsert --start --wait --algorithm dummy   # must fail the gate
 
 Steps: Preprocess -> Train -> Evaluate -> CheckQuality -> Register | RejectModel
