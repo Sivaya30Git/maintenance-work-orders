@@ -1,5 +1,7 @@
 """The workflow: validate -> predict -> mask -> draft -> check -> hand to a planner."""
 
+from collections import Counter
+
 from . import pii, prompt, safety
 from .errors import DependencyError, OutputRejected
 from .fallback import template_work_order
@@ -14,10 +16,12 @@ def priority_for(probability):
     return "P1" if probability >= URGENT_PROBABILITY else "P2"
 
 
-def _draft(request, priority, model):
-    """Return (work order, masking counts) or raise."""
+def _draft(request, priority, model, counts):
+    """Return the work order or raise. Adds masking counts to counts as it goes,
+    so they are logged even when the draft fails and the template is used."""
     names = [request["operator_name"]]
-    masked, counts = pii.mask(request["operator_notes"], names)
+    masked, found = pii.mask(request["operator_notes"], names)
+    counts.update(found)
     # Second layer. If it cannot run, the notes are not sent to the model at all.
     masked, guardrail_counts = model.screen_input(masked)
     counts.update(guardrail_counts)
@@ -35,7 +39,7 @@ def _draft(request, priority, model):
             safety.check_work_order(order)
             if any(pii.contains_pii(t, names) for t in all_text(order)):
                 raise OutputRejected("pii_in_output", retryable=False)
-            return order, counts
+            return order
         except OutputRejected as error:
             if not error.retryable or attempt == MAX_DRAFTS:
                 raise
@@ -59,9 +63,9 @@ def create_work_order(body, predict, model):
         return response, {**log, "status": "NO_ACTION"}
 
     priority = priority_for(prediction["failure_probability"])
-    reason, counts = None, {}
+    reason, counts = None, Counter()
     try:
-        order, counts = _draft(request, priority, model)
+        order = _draft(request, priority, model, counts)
         source = "foundation_model"
     except (DependencyError, OutputRejected) as error:
         order = template_work_order(request["machine_id"], priority)

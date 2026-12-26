@@ -110,6 +110,14 @@ def test_no_pii_reaches_bedrock_or_the_log():
     assert log["masked"] == {"EMPLOYEE_ID": 1, "EMAIL": 1, "PHONE": 1, "NAME": 1}
 
 
+def test_masking_is_logged_even_when_the_template_is_used():
+    _, log = run(bedrock(error("AccessDeniedException")))  # as with a zero Bedrock quota
+    assert log["draft_source"] == "template"
+    assert log["masked"] == {"EMPLOYEE_ID": 1, "EMAIL": 1, "PHONE": 1, "NAME": 1}
+    for secret in SECRETS:
+        assert secret not in json.dumps(log)
+
+
 def test_guardrail_masking_replaces_the_text_sent_to_the_model():
     screened = {
         "action": "GUARDRAIL_INTERVENED",
