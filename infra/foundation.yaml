@@ -95,6 +95,9 @@ Resources:
                   - sagemaker:CreateModelPackage
                   - sagemaker:DescribeModelPackage
                   - sagemaker:DescribeModelPackageGroup
+                  # The pipeline's Register step calls this even when the group
+                  # already exists; without it registration is denied.
+                  - sagemaker:CreateModelPackageGroup
                   - sagemaker:AddTags
                   - sagemaker:ListTags
                 Resource: !Sub "arn:${AWS::Partition}:sagemaker:${AWS::Region}:${AWS::AccountId}:*"
